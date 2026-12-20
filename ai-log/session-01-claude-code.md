@@ -35,3 +35,10 @@
 - Error propio corregido: faltaba el input `git-hooks` en `devenv.yaml` (devenv lo exige explícitamente).
 - Versiones obtenidas de Nix: rustc 1.100.1, pkl 0.32.2 (la de brew 0.33.2 NO se usa), node 22.24.
 - Nota: el plan asumía rust 1.81 local/1.9x; en Nix hay 1.100.1, el Dockerfile debe usar una imagen rust equivalente.
+
+## Turno 4 — Servicio Rust (commit `feat(service)`)
+
+- Implementado: config TOML + `PUBLISH_TOKEN` env obligatorio, auth en tiempo constante (sha256+ct_eq), `/publish` con el mismo orden de errores que el legacy (401→413→invalid_json→missing_data), `/healthz`, `/readyz` (aditivo), `/ws` con `tokio::broadcast` como fan-out local, Redis pub/sub con reconexión+resubscribe, slow consumer = cierre, drain SIGTERM con cierres 1001 con jitter, subcomando `healthcheck`.
+- Las versiones de crates resultaron más nuevas de lo que el plan asumía (redis 1.x, rand 0.10, sha2 0.11, reqwest 0.13); compiló a la primera.
+- Tests (con `redis-server` real desde devenv): contrato HTTP, cross-replica, matar réplica, reinicio de Redis (resubscribe), slow consumer, drain.
+- Dos fallos propios: (1) `sed -i` de GNU en macOS (BSD) → usé perl; (2) el test de slow consumer fallaba porque yo dropeaba al cliente "rápido" al terminar su tarea (contador llegaba a 0, no a 1) y además 25 MB cabían en buffers de loopback → subí a ~126 MB y mantengo el socket vivo. El servicio estaba bien; el test no.
