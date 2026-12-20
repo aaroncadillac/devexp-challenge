@@ -42,3 +42,13 @@
 - Las versiones de crates resultaron más nuevas de lo que el plan asumía (redis 1.x, rand 0.10, sha2 0.11, reqwest 0.13); compiló a la primera.
 - Tests (con `redis-server` real desde devenv): contrato HTTP, cross-replica, matar réplica, reinicio de Redis (resubscribe), slow consumer, drain.
 - Dos fallos propios: (1) `sed -i` de GNU en macOS (BSD) → usé perl; (2) el test de slow consumer fallaba porque yo dropeaba al cliente "rápido" al terminar su tarea (contador llegaba a 0, no a 1) y además 25 MB cabían en buffers de loopback → subí a ~126 MB y mantengo el socket vivo. El servicio estaba bien; el test no.
+
+## Turno 5 — PKL, Docker, devenv scripts, docs
+
+- PKL: schema con constraints; templates compose/haproxy/app.toml/env; `render.pkl` también emite `stack.json` para forzar toda la validación. Error propio: mi prueba de rechazo con `-x project` era inválida (no fuerza propiedades; `hidden _check` es lazy) → todo se aceptaba. Corregido con constraints de tipo; 8 configs inválidas ahora se rechazan.
+- Dockerfile: el binario salía con 0 sin logs (stub de caché); `touch` de fuentes. Imagen distroless.
+- Puerto 8080 ocupado por el cluster `kind` del usuario → NO se detuvo; puerto público 8088 en PKL.
+- Docker Desktop estaba apagado → se abrió con `open -a Docker`.
+- Un comando con `rm` fue bloqueado por el check de seguridad; se rehízo sin borrar.
+- Verificado: `stack:check` PASS con 3 réplicas (1200/1200, p99 14ms); `stack:chaos` PASS con 1 réplica muerta (p95 ~1s por reintento de HAProxy); reinicio de Redis OK; `docker stop` → drain, exit 0 en ~3s.
+- Pendiente (honesto): memoria por conexión no medida, sin métricas OTel, "experiencia previa en Rust" en ARCHITECTURE §11 la debe llenar el autor.
