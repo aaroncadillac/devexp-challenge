@@ -1,0 +1,22 @@
+// Entry point: `pkl eval -m service/generated service/config/render.pkl`
+import "stack.pkl" as stack
+
+output {
+  files {
+    ["compose.yml"] = import("templates/compose.pkl").output
+    ["haproxy.cfg"] = import("templates/haproxy.pkl").output
+    ["app.toml"] = import("templates/app.pkl").output
+    ["stack.env"] = import("templates/env.pkl").output
+    // Fully resolved config. Rendering it forces EVERY property, so all schema
+    // constraints (incl. cross-field ones) are checked even if no template reads them.
+    ["stack.json"] {
+      value = stack
+      renderer = new JsonRenderer {
+        converters {
+          [Duration] = (it) -> it.toString()
+          [DataSize] = (it) -> it.toString()
+        }
+      }
+    }
+  }
+}
