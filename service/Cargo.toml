@@ -1,0 +1,41 @@
+[package]
+name = "ws-app"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+
+[lib]
+name = "ws_app"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ws-app"
+path = "src/main.rs"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[dependencies]
+anyhow = "1.0.105"
+axum = { version = "0.8.9", features = ["ws"] }
+chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
+futures-util = "0.3.34"
+http-body-util = "0.1.5"
+rand = "0.10.5"
+redis = { version = "1.2.2", features = ["tokio-comp", "connection-manager"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+sha2 = "0.11.0"
+subtle = "2.6.1"
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time"] }
+tokio-util = { version = "0.7.20", features = ["rt"] }
+toml = "1.2.3"
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter", "json"] }
+uuid = { version = "1.26.1", features = ["v4"] }
+
+[dev-dependencies]
+reqwest = { version = "0.13.5", features = ["json"] }
+tokio-tungstenite = "0.30.0"

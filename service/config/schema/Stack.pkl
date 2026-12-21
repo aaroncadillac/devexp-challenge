@@ -1,0 +1,97 @@
+/// Typed schema for the whole stack. Single source of truth: every port,
+/// hostname, replica count, timeout and limit lives in `../stack.pkl`.
+/// Secrets (the publish token) never appear here; only the NAME of the env var.
+module ws.schema.Stack
+
+typealias Port = Int(isBetween(1024, 65535))
+typealias Host = String(matches(Regex(#"[a-z][a-z0-9-]{0,62}"#)))
+typealias Positive = Duration(isPositive)
+
+function ms(d: Duration): Int = d.toUnit("ms").value.toInt()
+
+class App {
+  serviceName: Host
+  /// Image tag produced by `docker compose build`.
+  image: String(!isEmpty)
+  replicas: Int(isBetween(2, 32))
+  port: Port
+  /// Replica id = "<idPrefix>-<8 random hex>", generated at boot.
+  idPrefix: String(matches(Regex(#"[a-z][a-z0-9-]{0,15}"#)))
+  /// Where the rendered app.toml is mounted inside the container.
+  configPath: String(startsWith("/"))
+  nofile: Int(isPositive)
+
+  limits: Limits
+  // Idle timeout must tolerate at least 2 missed pings.
+  ws: Ws(idleTimeout > pingInterval * 2)
+}
+
+class Limits {
+  maxPayload: DataSize(isBetween(1.b, 64.kib))
+  /// Shared ring size of the local fan-out; a client further behind is "slow".
+  clientBufferMessages: Int(isBetween(16, 4096))
+  writeTimeout: Positive
+}
+
+class Ws {
+  pingInterval: Positive
+  idleTimeout: Positive
+}
+
+class Redis {
+  serviceName: Host
+  image: String(!isEmpty)
+  port: Port
+  channel: String(matches(Regex(#"[a-z0-9:._-]+"#)))
+  connectTimeout: Positive
+  publishTimeout: Positive
+  backoffMin: Positive
+  backoffMax: Positive
+}
+
+class Lb {
+  serviceName: Host
+  image: String(!isEmpty)
+  /// Host-published port; also the one clients/publishers use.
+  publicPort: Port
+  statsPort: Port
+  /// Upper bound of DNS-discovered replicas (HAProxy server-template slots).
+  serverSlots: Int(isBetween(2, 256))
+  checkInterval: Positive
+  fall: Int(isBetween(1, 10))
+  rise: Int(isBetween(1, 10))
+  /// HAProxy `timeout tunnel`: max idle time of an upgraded WS connection.
+  tunnelTimeout: Positive
+  maxConn: Int(isPositive)
+  // Connecting to a dead replica (not yet marked DOWN) is retried on another one.
+  connectTimeout: Positive
+  retries: Int(isBetween(0, 10))
+}
+
+class Drain {
+  /// After SIGTERM: time the LB gets to notice /readyz=503 before we stop listening.
+  lbGrace: Positive
+  /// Window over which sockets are closed (1001) with random jitter.
+  closeWindow: Positive
+  /// Hard cap waiting for sockets after the listener is closed.
+  hardDeadline: Positive
+  /// Docker `stop_grace_period`: SIGKILL after this.
+  stopGracePeriod: Positive
+}
+
+class Public {
+  /// Hostname clients use from the host machine (devenv scripts, checker).
+  host: Host
+}
+
+app: App
+redis: Redis(backoffMax >= backoffMin)
+lb: Lb(publicPort != statsPort, serverSlots >= app.replicas, tunnelTimeout > app.ws.idleTimeout)
+drain: Drain(
+  lbGrace >= lb.checkInterval * lb.fall,
+  hardDeadline <= stopGracePeriod,
+  stopGracePeriod > lbGrace + closeWindow + 5.s
+)
+public: Public
+/// Compose project name.
+project: Host

@@ -1,0 +1,54 @@
+{
+  "app": {
+    "serviceName": "ws-app",
+    "image": "ws-broadcast/ws-app:local",
+    "replicas": 3,
+    "port": 8080,
+    "idPrefix": "replica",
+    "configPath": "/etc/ws-app/app.toml",
+    "nofile": 1048576,
+    "limits": {
+      "maxPayload": "64.kib",
+      "clientBufferMessages": 256,
+      "writeTimeout": "5.s"
+    },
+    "ws": {
+      "pingInterval": "15.s",
+      "idleTimeout": "45.s"
+    }
+  },
+  "redis": {
+    "serviceName": "redis",
+    "image": "redis:7-alpine",
+    "port": 6379,
+    "channel": "ws:broadcast",
+    "connectTimeout": "2.s",
+    "publishTimeout": "2.s",
+    "backoffMin": "100.ms",
+    "backoffMax": "5.s"
+  },
+  "lb": {
+    "serviceName": "lb",
+    "image": "haproxy:3.0-alpine",
+    "publicPort": 8088,
+    "statsPort": 8404,
+    "serverSlots": 10,
+    "checkInterval": "1.s",
+    "fall": 2,
+    "rise": 1,
+    "tunnelTimeout": "1.min",
+    "maxConn": 100000,
+    "connectTimeout": "1.s",
+    "retries": 3
+  },
+  "drain": {
+    "lbGrace": "3.s",
+    "closeWindow": "10.s",
+    "hardDeadline": "20.s",
+    "stopGracePeriod": "30.s"
+  },
+  "public": {
+    "host": "localhost"
+  },
+  "project": "ws-broadcast"
+}
